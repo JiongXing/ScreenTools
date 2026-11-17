@@ -6,8 +6,8 @@ struct GzipView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: S(10)) {
-            Text("GZIP 解析").font(.ui(16, .semibold))
-            Text("粘贴纯 Hex 或 Whistle CopyAsHex，解压并查看文本。全部在本机处理，无需连接手机。")
+            Text("WSS 解析").font(.ui(16, .semibold))
+            Text("粘贴 Whistle 导出的 WSS 消息 Hex，解压并查看内容。全部在本机处理，无需连接手机。")
                 .font(.ui(11)).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: S(8)) { actions; Spacer(); formatPicker }
@@ -33,7 +33,7 @@ struct GzipView: View {
                                     .padding(S(10)).allowsHitTesting(false)
                             }
                         }
-                        .accessibilityLabel("GZIP 十六进制输入")
+                        .accessibilityLabel("WSS 十六进制输入")
                         .clipShape(RoundedRectangle(cornerRadius: S(6)))
                         .overlay(RoundedRectangle(cornerRadius: S(6)).strokeBorder(Color.secondary.opacity(0.3)))
                 }
@@ -135,7 +135,7 @@ private struct GzipResultTextView: NSViewRepresentable {
             view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             view.textContainer?.widthTracksTextView = false
             view.textContainer?.containerSize = view.maxSize
-            view.setAccessibilityLabel("GZIP 解析结果")
+            view.setAccessibilityLabel("WSS 解析结果")
         }
         return scroll
     }

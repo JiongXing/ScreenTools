@@ -6,7 +6,7 @@
 - **手机相册**：把手机相册里的图片和视频**导出到这台 Mac**，也可以把 Mac 上的图片和视频**传进手机相册**。Android 直接读写，iPhone 导出走数据线、导入走隔空投送（见下文）。
 - **剪贴板**：手动读取、编辑和写入 Mac 与手机的文本或链接。Mac、Android 和 iPhone 均已通过本机实测（iPhone 依赖设备提供的开发者剪贴板服务，见下文）。
 - **屏幕压暗**：用可穿透鼠标的黑色遮罩临时压暗所有活动屏幕，不修改硬件背光（由原 ScreenDimmer 合并而来）。
-- **GZIP 解析**：把 Whistle CopyAsHex 或纯十六进制数据解压为文本，支持 JSON 格式化及未结束的 GZIP 流。完全离线，无需连接手机。
+- **WSS 解析**：查看 Whistle 抓包导出的 WSS 消息内容，把 CopyAsHex 或纯十六进制数据解压为文本，支持 JSON 格式化及未结束的 GZIP 流。完全离线，无需连接手机。
 
 它是一个普通的 Dock 应用，**没有菜单栏图标**，所有功能都在主窗口里：
 - 打开后显示主窗口：左边是设备列表，右边是最近一张截图的预览和「截图（JPEG）」「截图（PNG）」「复制」「显示」「打开」按钮，下面是最近 8 张截图的历史。
@@ -94,9 +94,9 @@
 - **iPhone 已知限制**：Safari 等网页复制的内容首类型只是个标记，纯文本要等手机生成 RTF 失败（约 64 秒）后才给出，系统 `devicectl` 同样慢，没有更快的接口，所以不支持。可在手机上粘贴到备忘录再复制，或用同一 Apple 账号的「通用剪贴板」（接力）后在 Mac 上点「读取电脑」。
 - 日志只记录剪贴板操作状态和错误，不记录正文。实测环境、备份恢复和待验收项见 [剪贴板验收记录](docs/clipboard-validation.md)。
 
-### GZIP 解析
+### WSS 解析
 
-在主窗口顶部切到「GZIP 解析」，粘贴十六进制后点「解析」，或先点「读取剪贴板」。左侧编辑输入，右侧选择、查看结果，点「复制结果」复制当前显示的版本。
+在主窗口顶部切到「WSS 解析」，粘贴十六进制后点「解析」，或先点「读取剪贴板」。左侧编辑输入，右侧选择、查看结果，点「复制结果」复制当前显示的版本。
 
 - 输入支持连续 Hex、空白分隔的字节、`0x7B, 0x7D`，以及 Whistle 的偏移地址＋每行最多 16 字节＋ASCII 列（包括第 8 字节处分组空格）。Whistle ASCII 列须与字节对应，可带 `|…|`；偏移须连续。非法字符、缺行或无法识别的列布局会报错，不会默默丢弃。
 - 「自动」模式遇到两种格式解释均成立但字节不同的输入，会要求手动选择「纯 Hex」或「Whistle」，避免把地址当作正文。
@@ -179,7 +179,7 @@ mac-app/
   Package.swift                 SwiftPM 工程（Dock 应用，target：ScreenTools，另有 ScreenToolsTests）
   Sources/ScreenTools/
     App.swift / AppDelegate.swift  入口；窗口、⌘W/⌘Q/⌘,、应用内快捷键、URL Scheme
-    MainView.swift              主窗口（手机截图 / 手机相册 / 剪贴板 / 屏幕压暗 / GZIP 解析）
+    MainView.swift              主窗口（手机截图 / 手机相册 / 剪贴板 / 屏幕压暗 / WSS 解析）
     SettingsView.swift          设置窗口（快捷键录入、保存位置、JPEG 质量等）
     Scaled.swift                界面放大倍数 UIScale 与放大版按钮、复选框、滑块
     Settings.swift              偏好设置（UserDefaults）与 HotKeySpec
@@ -199,7 +199,7 @@ mac-app/
     GzipParser.swift           Hex / Whistle 提取、系统 zlib 流式解压和完整性判断
     LosslessJSON.swift         不重写数字或字符串 token 的 JSON 校验与格式化
     GzipController.swift       内存草稿、后台解析、取消、过期结果与手动剪贴板
-    GzipView.swift             GZIP 解析双栏界面、原文切换与诊断信息
+    GzipView.swift             WSS 解析双栏界面、原文切换与诊断信息
     AndroidClipboard.swift     scrcpy 控制协议、确认与读回核对、短时会话清理
     ShotController.swift        截图流程：选设备 → 截图 → 保存 → 剪贴板 → 历史（编码在后台线程）
     ImageOutput.swift           JPEG/PNG 编码、文件命名、剪贴板、黑屏检测

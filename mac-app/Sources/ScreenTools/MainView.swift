@@ -66,7 +66,7 @@ struct MainView: View {
                     toolButton("手机相册", systemImage: "photo.on.rectangle", tool: .photos)
                     toolButton("剪贴板", systemImage: "doc.on.clipboard", tool: .clipboard)
                     toolButton("屏幕压暗", systemImage: "moon", tool: .dim)
-                    toolButton("GZIP 解析", systemImage: "doc.text.magnifyingglass", tool: .gzip)
+                    toolButton("WSS 解析", systemImage: "doc.text.magnifyingglass", tool: .gzip)
                 }
             }
             if dimmer.isDimmed { Label("已压暗", systemImage: "moon.fill").font(.ui(12)).foregroundStyle(.secondary) }
