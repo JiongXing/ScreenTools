@@ -1,0 +1,150 @@
+import AppKit
+import SwiftUI
+
+struct GzipView: View {
+    @ObservedObject var controller: GzipController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: S(10)) {
+            Text("GZIP 解析").font(.ui(16, .semibold))
+            Text("粘贴纯 Hex 或 Whistle CopyAsHex，解压并查看文本。全部在本机处理，无需连接手机。")
+                .font(.ui(11)).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: S(8)) { actions; Spacer(); formatPicker }
+                VStack(alignment: .leading, spacing: S(8)) {
+                    HStack(spacing: S(8)) { actions }
+                    formatPicker
+                }
+            }
+            .buttonStyle(UIButtonStyle())
+            HSplitView {
+                VStack(alignment: .leading, spacing: S(8)) {
+                    Text("十六进制输入").font(.ui(12, .semibold)).frame(height: S(26))
+                    TextEditor(text: $controller.input)
+                        .font(.system(size: S(13), design: .monospaced))
+                        .disableAutocorrection(true)
+                        .padding(S(6))
+                        .background(Color(nsColor: .textBackgroundColor))
+                        .overlay(alignment: .topLeading) {
+                            if controller.input.isEmpty {
+                                Text("1F 8B 08 …\n\n也可整段粘贴含地址和 ASCII 列的 Whistle HexView。")
+                                    .font(.system(size: S(12), design: .monospaced))
+                                    .foregroundStyle(.tertiary)
+                                    .padding(S(10)).allowsHitTesting(false)
+                            }
+                        }
+                        .accessibilityLabel("GZIP 十六进制输入")
+                        .clipShape(RoundedRectangle(cornerRadius: S(6)))
+                        .overlay(RoundedRectangle(cornerRadius: S(6)).strokeBorder(Color.secondary.opacity(0.3)))
+                }
+                .padding(.trailing, S(8)).frame(minWidth: S(200), maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: S(8)) {
+                    HStack(spacing: S(8)) {
+                        Text("解析结果").font(.ui(12, .semibold))
+                        Spacer(minLength: 0)
+                        Picker("显示方式", selection: $controller.showFormatted) {
+                            Text("格式化").tag(true)
+                            Text("原文").tag(false)
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                        .frame(width: S(140)).disabled(controller.result?.formattedText == nil)
+                    }
+                    .frame(height: S(26))
+                    GzipResultTextView(text: controller.displayedText)
+                        .overlay(alignment: .topLeading) {
+                            if controller.result == nil {
+                                Text(controller.isBusy ? "正在解析…" : "解析结果会显示在这里")
+                                    .font(.ui(12)).foregroundStyle(.tertiary)
+                                    .padding(S(10)).allowsHitTesting(false)
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: S(6)))
+                        .overlay(RoundedRectangle(cornerRadius: S(6)).strokeBorder(Color.secondary.opacity(0.3)))
+                }
+                .padding(.leading, S(8)).frame(minWidth: S(200), maxWidth: .infinity)
+            }
+            .frame(maxHeight: .infinity)
+            diagnostics
+            Text("输入上限 8 MiB · 解压上限 16 MiB · 不保存历史。依赖前序压缩上下文的消息无法单独解码。")
+                .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(S(16))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("读取剪贴板") { controller.readClipboard() }
+        if controller.isBusy {
+            Button("取消") { controller.cancel() }
+            ProgressView().controlSize(.small)
+        } else {
+            Button("解析") { controller.parse() }.disabled(controller.input.isEmpty)
+        }
+        Button("清空") { controller.clear() }
+        Button("复制结果") { controller.copyResult() }.disabled(controller.result == nil)
+    }
+
+    private var formatPicker: some View {
+        Picker("输入格式", selection: $controller.format) {
+            ForEach(GzipInputFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+        .font(.ui(12)).frame(width: S(170))
+    }
+
+    private var diagnostics: some View {
+        VStack(alignment: .leading, spacing: S(4)) {
+            if let result = controller.result {
+                Text("\(result.source.rawValue) · 提取 \(result.inputBytes) 字节 · 输出 \(result.outputBytes) 字节" +
+                     (result.gzipOffset.map { " · GZIP 偏移 \($0)" } ?? ""))
+                    .foregroundStyle(.secondary)
+                Text(controller.integrityLabel)
+                    .foregroundStyle(result.integrity == .incomplete ? Color.orange : Color.secondary)
+                ForEach(result.warnings, id: \.self) { warning in
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            }
+            if let error = controller.lastError {
+                Label(error, systemImage: "xmark.circle").foregroundStyle(.red)
+            } else if let status = controller.status {
+                Text(status).foregroundStyle(.secondary)
+            }
+        }
+        .font(.ui(11)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+    }
+}
+
+/// Plain read-only NSTextView keeps native selection and copy without allowing edits.
+private struct GzipResultTextView: NSViewRepresentable {
+    let text: String
+    final class Coordinator { var text: String? }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSTextView.scrollableTextView()
+        scroll.hasHorizontalScroller = true
+        scroll.autohidesScrollers = true
+        if let view = scroll.documentView as? NSTextView {
+            view.isEditable = false
+            view.isSelectable = true
+            view.isRichText = false
+            view.font = .monospacedSystemFont(ofSize: S(13), weight: .regular)
+            view.textColor = .textColor
+            view.backgroundColor = .textBackgroundColor
+            view.textContainerInset = NSSize(width: S(8), height: S(8))
+            view.isHorizontallyResizable = true
+            view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+            view.textContainer?.widthTracksTextView = false
+            view.textContainer?.containerSize = view.maxSize
+            view.setAccessibilityLabel("GZIP 解析结果")
+        }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        guard context.coordinator.text != text, let view = scroll.documentView as? NSTextView else { return }
+        context.coordinator.text = text
+        view.string = text
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        view.scrollToBeginningOfDocument(nil)
+    }
+}
