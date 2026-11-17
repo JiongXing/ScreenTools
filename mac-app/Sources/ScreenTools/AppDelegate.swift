@@ -10,11 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var shots = ShotController(manager: manager)
     private lazy var photos = PhotoTransfer(manager: manager)
     private lazy var clipboard = ClipboardController(manager: manager)
+    private let gzip = GzipController()
     private let dimmer = ScreenDimmer()
 
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var keyMonitor: Any?
+    private var isTerminationPending = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // screentools://capture?format=png、screentools://dim 等 —— 供快捷指令、Raycast 等外部工具触发
@@ -43,7 +45,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showMainWindow()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isTerminationPending else { return .terminateLater }
+        isTerminationPending = true
+        let pending = gzip.prepareForTermination()
+        Task {
+            await pending.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        gzip.cancel()
         photos.cancel()
         photos.previewController.close()
         dimmer.stop()
@@ -137,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showMainWindow() {
         if mainWindow == nil {
-            let host = NSHostingController(rootView: MainView(manager: manager, shots: shots, transfer: photos, dimmer: dimmer, clipboard: clipboard))
+            let host = NSHostingController(rootView: MainView(manager: manager, shots: shots, transfer: photos, dimmer: dimmer, clipboard: clipboard, gzip: gzip))
             host.sizingOptions = []
             let window = PhotoPreviewHostingWindow(contentViewController: host)
             window.photoPreview = photos.previewController
