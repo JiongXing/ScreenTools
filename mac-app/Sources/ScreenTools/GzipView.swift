@@ -17,6 +17,22 @@ struct GzipView: View {
                 }
             }
             .buttonStyle(UIButtonStyle())
+            HStack(spacing: S(8)) {
+                Menu {
+                    if controller.history.isEmpty { Text("暂无记录") }
+                    ForEach(controller.history) { item in
+                        Button(historyTitle(item)) { controller.restoreHistory(item.id) }
+                    }
+                } label: {
+                    Label(controller.isHistoryLoading ? "正在加载记录…" : "最近记录（\(controller.history.count)/5）", systemImage: "clock.arrow.circlepath")
+                }
+                .disabled(controller.isHistoryLoading || controller.history.isEmpty)
+                Button("清空历史") { controller.clearHistory() }
+                    .disabled(!controller.canClearHistory)
+                Spacer(minLength: 0)
+                Text("仅保存在本机").font(.ui(10)).foregroundStyle(.secondary)
+            }
+            .font(.ui(12)).buttonStyle(UIButtonStyle())
             HSplitView {
                 VStack(alignment: .leading, spacing: S(8)) {
                     Text("十六进制输入").font(.ui(12, .semibold)).frame(height: S(26))
@@ -65,11 +81,13 @@ struct GzipView: View {
             }
             .frame(maxHeight: .infinity)
             diagnostics
-            Text("输入上限 8 MiB · 解压上限 16 MiB · 不保存历史。依赖前序压缩上下文的消息无法单独解码。")
+            Text("输入上限 8 MiB · 解压上限 16 MiB · 本机保留最近 5 次成功解析。依赖前序压缩上下文的消息无法单独解码。")
                 .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(S(16))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { controller.loadHistoryIfNeeded() }
+        .disabled(controller.isTerminating)
     }
 
     @ViewBuilder private var actions: some View {
@@ -82,6 +100,16 @@ struct GzipView: View {
         }
         Button("清空") { controller.clear() }
         Button("复制结果") { controller.copyResult() }.disabled(controller.result == nil)
+    }
+
+    private func historyTitle(_ item: WSSHistoryItem) -> String {
+        let integrity: String
+        switch item.integrity {
+        case .complete: integrity = "完整 GZIP"
+        case .incomplete: integrity = "未结束 GZIP"
+        case .uncompressed: integrity = "JSON"
+        }
+        return "\(item.date.formatted(date: .numeric, time: .standard)) · \(integrity) · \(item.preview.isEmpty ? "空内容" : item.preview)"
     }
 
     private var formatPicker: some View {
@@ -102,6 +130,11 @@ struct GzipView: View {
                 ForEach(result.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
+            }
+            if let message = controller.historyMessage {
+                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Button("重试读取历史") { controller.retryHistoryLoad() }
+                    .disabled(controller.isHistoryLoading)
             }
             if let error = controller.lastError {
                 Label(error, systemImage: "xmark.circle").foregroundStyle(.red)

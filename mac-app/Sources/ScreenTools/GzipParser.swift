@@ -1,7 +1,7 @@
 import Foundation
 import zlib
 
-enum GzipInputFormat: String, CaseIterable, Sendable {
+enum GzipInputFormat: String, CaseIterable, Sendable, Codable {
     case automatic = "自动", hex = "纯 Hex", whistle = "Whistle"
 }
 
@@ -20,7 +20,7 @@ struct GzipFailure: LocalizedError, Sendable {
 }
 
 struct GzipResult: Sendable {
-    enum Integrity: Sendable { case complete, incomplete, uncompressed }
+    enum Integrity: String, Sendable, Codable { case complete, incomplete, uncompressed }
     let rawText: String
     let formattedText: String?
     let source: GzipInputFormat

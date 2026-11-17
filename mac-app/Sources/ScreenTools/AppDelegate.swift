@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var keyMonitor: Any?
+    private var isTerminationPending = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // screentools://capture?format=png、screentools://dim 等 —— 供快捷指令、Raycast 等外部工具触发
@@ -42,6 +43,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         manager.ios.start()
         showMainWindow()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isTerminationPending else { return .terminateLater }
+        isTerminationPending = true
+        let pending = gzip.prepareForTermination()
+        Task {
+            await pending.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {
