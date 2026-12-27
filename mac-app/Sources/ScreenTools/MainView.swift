@@ -210,7 +210,9 @@ struct MainView: View {
             RoundedRectangle(cornerRadius: S(24)).fill(Color.secondary.opacity(0.12))
             if let url = preview, let image = NSImage(contentsOf: url) {
                 Image(nsImage: image).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: S(16))).padding(S(6))
+                    .clipShape(RoundedRectangle(cornerRadius: S(16)))
+                    .screenshotDrag(url)
+                    .padding(S(6))
             } else {
                 Text("截图后在这里预览").font(.ui(12)).foregroundStyle(.secondary)
             }
@@ -239,6 +241,7 @@ struct MainView: View {
                                           lineWidth: url == preview ? 2 : 0.5))
                     }
                     .buttonStyle(.plain)
+                    .screenshotDrag(url) { selected = url }
                 }
             }
         }

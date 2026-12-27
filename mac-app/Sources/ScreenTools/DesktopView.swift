@@ -33,7 +33,9 @@ struct DesktopView: View {
             ZStack {
                 RoundedRectangle(cornerRadius: S(10)).fill(.secondary.opacity(0.09))
                 if let current {
-                    DesktopThumbnail(url: current, limit: 2400).padding(S(6))
+                    DesktopThumbnail(url: current, limit: 2400)
+                        .screenshotDrag(current)
+                        .padding(S(6))
                 } else {
                     Label("截取电脑画面，添加矩形、箭头或遮挡", systemImage: "macwindow")
                         .foregroundStyle(.secondary)
@@ -65,6 +67,7 @@ struct DesktopView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 5)
                                         .strokeBorder(current == url ? Color.accentColor : .secondary.opacity(0.3), lineWidth: 2))
                             }.buttonStyle(.plain)
+                            .screenshotDrag(url) { selection = url }
                         }
                     }
                 }.frame(height: S(56))
