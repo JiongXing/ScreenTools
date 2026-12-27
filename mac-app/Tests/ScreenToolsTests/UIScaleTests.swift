@@ -17,7 +17,7 @@ final class UIScaleTests: XCTestCase {
         for percent in stride(from: 100, through: 200, by: 10) {
             scale.setPercent(percent)
             XCTAssertEqual(scale.percent, percent)
-            XCTAssertEqual(scale.preferredMainSize, CGSize(width: 780 * percent / 100, height: 460 * percent / 100))
+            XCTAssertEqual(scale.preferredMainSize, CGSize(width: 680 * percent / 100, height: 460 * percent / 100))
             XCTAssertEqual(UIScale(defaults: defaults).percent, percent)
         }
         XCTAssertEqual(scale.minimumContentSize, CGSize(width: 1280, height: 880))

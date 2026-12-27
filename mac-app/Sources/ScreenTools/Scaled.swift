@@ -11,10 +11,15 @@ final class UIScale: ObservableObject {
     var factor: CGFloat { CGFloat(percent) / 100 }
     var minimumContentSize: CGSize { CGSize(width: 640 * factor, height: 440 * factor) }
 
+    static let sidebarWidth: CGFloat = 196
+    static let captureSpacing: CGFloat = 12
+
     // 主窗口各工具共用同一档位尺寸。宽度容纳设备栏、预览、间距和一排操作按钮，
     // 高度容纳工具切换、预览及其上下边距、状态栏。
     var preferredMainSize: CGSize {
-        let width: CGFloat = 220 + 170 + 52 + 338
+        // 150% 时 JPEG、PNG 两个按钮合计约 390 pt，预留少量字体和取整余量。
+        let captureButtons: CGFloat = 278
+        let width: CGFloat = Self.sidebarWidth + 170 + 3 * Self.captureSpacing + captureButtons
         let height: CGFloat = 48 + 340 + 32 + 40
         return CGSize(width: (width * factor).rounded(), height: (height * factor).rounded())
     }

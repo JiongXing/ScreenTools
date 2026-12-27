@@ -4,6 +4,29 @@ import Carbon
 @testable import ScreenTools
 
 final class DesktopTests: XCTestCase {
+    @MainActor
+    func testCopySelectedScreenshotPreservesOriginalData() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2,
+            bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        for (ext, format, type) in [("png", NSBitmapImageRep.FileType.png, NSPasteboard.PasteboardType.png),
+                                    ("jpg", .jpeg, NSPasteboard.PasteboardType("public.jpeg"))] {
+            let file = dir.appendingPathComponent("selected." + ext)
+            let data = try XCTUnwrap(bitmap.representation(using: format, properties: [:]))
+            try data.write(to: file)
+            XCTAssertTrue(ImageOutput.copyScreenshot(file, pasteboard: board))
+            XCTAssertEqual(board.data(forType: type), data)
+            try FileManager.default.removeItem(at: file)
+            XCTAssertFalse(ImageOutput.copyScreenshot(file, pasteboard: board))
+            XCTAssertEqual(board.data(forType: type), data)
+        }
+    }
+
     func testIndependentScreenshotFolders() throws {
         let name = UUID().uuidString
         let store = try XCTUnwrap(UserDefaults(suiteName: name))

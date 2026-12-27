@@ -1,7 +1,21 @@
+import AppKit
 import XCTest
 @testable import ScreenTools
 
 final class ScreenshotDeletionTests: XCTestCase {
+    @MainActor
+    func testMenuKeepsClickedFileWhenPreviewChanges() throws {
+        let actions = ScreenshotActions()
+        let clicked = URL(fileURLWithPath: "/tmp/clicked.png")
+        let menu = actions.menu(for: clicked)
+        XCTAssertEqual(menu.items.map(\.title), ["打开", "在 Finder 中显示", "复制", "删除"])
+        XCTAssertTrue(menu.items.allSatisfy { $0.representedObject as? URL == clicked })
+        let other = actions.menu(for: URL(fileURLWithPath: "/tmp/other.png"))
+        XCTAssertNotEqual(other.items.first?.representedObject as? URL, clicked)
+        menu.performActionForItem(at: 3)
+        XCTAssertEqual(actions.pendingDeletion, clicked)
+    }
+
     func testOnlySelectedFileAndFailure() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

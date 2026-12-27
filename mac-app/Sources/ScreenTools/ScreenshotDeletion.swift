@@ -23,18 +23,30 @@ enum ScreenshotDeletion {
     }
 }
 
-struct DeleteScreenshotButton: View {
-    let url: URL?
+struct ScreenshotFeedback: ViewModifier {
+    @ObservedObject var actions: ScreenshotActions
     let remove: (URL) throws -> Void
-    @State private var pending: URL?
     @State private var failure: String?
 
-    var body: some View {
-        Button { pending = url } label: { Label("删除", systemImage: "trash") }
-            .disabled(url == nil)
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let toastID = actions.toastID {
+                    Text("已复制图片!")
+                        .font(.ui(13, .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, S(12)).padding(.vertical, S(7))
+                        .background(.black.opacity(0.8), in: Capsule())
+                        .allowsHitTesting(false)
+                        .task(id: toastID) {
+                            try? await Task.sleep(for: .seconds(1.5))
+                            if !Task.isCancelled { actions.toastID = nil }
+                        }
+                }
+            }
             .alert("删除这张截图？", isPresented: Binding(
-                get: { pending != nil }, set: { if !$0 { pending = nil } }
-            ), presenting: pending) { target in
+                get: { actions.pendingDeletion != nil }, set: { if !$0 { actions.pendingDeletion = nil } }
+            ), presenting: actions.pendingDeletion) { target in
                 Button("移到废纸篓", role: .destructive) {
                     do { try remove(target) }
                     catch { failure = error.localizedDescription }

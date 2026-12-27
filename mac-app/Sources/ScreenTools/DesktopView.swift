@@ -5,6 +5,7 @@ struct DesktopView: View {
     @ObservedObject private var scale = UIScale.shared
     @ObservedObject var capture: DesktopCapture
     @ObservedObject var key: DesktopHotKey
+    @StateObject private var actions = ScreenshotActions()
     @State private var selection: URL?
     @AppStorage(Settings.desktopFolderKey) private var folder: String?
     private var current: URL? { selection ?? capture.history.first }
@@ -35,13 +36,14 @@ struct DesktopView: View {
                 RoundedRectangle(cornerRadius: S(10)).fill(.secondary.opacity(0.09))
                 if let current {
                     DesktopThumbnail(url: current, limit: 2400)
-                        .screenshotDrag(current)
+                        .screenshotImage(current, actions: actions)
                         .padding(S(6))
                 } else {
                     Label("截取电脑画面，添加矩形、箭头或遮挡", systemImage: "macwindow")
                         .foregroundStyle(.secondary)
                 }
             }
+            .modifier(ScreenshotFeedback(actions: actions, remove: capture.deleteScreenshot))
             HStack {
                 if let current, let source = CGImageSourceCreateWithURL(current as CFURL, nil),
                    let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -49,15 +51,7 @@ struct DesktopView: View {
                     Text("\(w) × \(h) · PNG").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("复制") {
-                    guard let current, let data = try? Data(contentsOf: current),
-                          ImageOutput.copyToPasteboard(data, format: .png) else { NSSound.beep(); return }
-                }
-                Button("显示") { if let current { NSWorkspace.shared.activateFileViewerSelecting([current]) } }
-                Button("打开") { if let current { NSWorkspace.shared.open(current) } }
-                DeleteScreenshotButton(url: current, remove: capture.deleteScreenshot).labelStyle(.titleOnly)
             }
-            .buttonStyle(UIButtonStyle()).disabled(current == nil)
             if !capture.history.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
@@ -68,7 +62,7 @@ struct DesktopView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 5)
                                         .strokeBorder(current == url ? Color.accentColor : .secondary.opacity(0.3), lineWidth: 2))
                             }.buttonStyle(.plain)
-                            .screenshotDrag(url) { selection = url }
+                            .screenshotImage(url, actions: actions) { selection = url }
                         }
                     }
                 }.frame(height: S(56))
@@ -84,7 +78,9 @@ struct DesktopView: View {
         .font(.ui(12)).padding(S(14))
         .onAppear { capture.reload() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in capture.reload() }
-        .onChange(of: capture.history) { _ in selection = nil }
+        .onChange(of: capture.history) { [previous = capture.history] history in
+            if let selection, !history.contains(selection) || history.count >= previous.count { self.selection = nil }
+        }
     }
 
     private func settings() { NotificationCenter.default.post(name: .showSettings, object: nil) }

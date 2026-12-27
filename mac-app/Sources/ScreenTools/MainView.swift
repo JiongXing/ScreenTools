@@ -16,6 +16,7 @@ struct MainView: View {
     let desktop: DesktopCapture
     @AppStorage(Settings.phoneFolderKey) private var phoneFolder: String?
     @State private var tool = Tool.capture
+    @StateObject private var actions = ScreenshotActions()
     @State private var selected: URL?
     @State private var openAfter = ShotController.openAfterCapture
 
@@ -30,7 +31,9 @@ struct MainView: View {
                            height: max(geometry.size.height, minimum.height))
             }
         }
-        .onChange(of: shots.history) { _ in selected = nil }
+        .onChange(of: shots.history) { [previous = shots.history] history in
+            if let selected, !history.contains(selected) || history.count >= previous.count { self.selected = nil }
+        }
     }
 
     private var tools: some View {
@@ -113,7 +116,7 @@ struct MainView: View {
             .buttonStyle(UIButtonStyle())
         }
         .padding(S(12))
-        .frame(width: S(220))
+        .frame(width: S(UIScale.sidebarWidth))
         .background(Color.secondary.opacity(0.08))
     }
 
@@ -167,8 +170,9 @@ struct MainView: View {
     // MARK: - 预览与操作
 
     private var detail: some View {
-        HStack(alignment: .top, spacing: S(20)) {
+        HStack(alignment: .top, spacing: S(UIScale.captureSpacing)) {
             previewPane
+                .modifier(ScreenshotFeedback(actions: actions, remove: shots.deleteScreenshot))
             VStack(alignment: .leading, spacing: S(14)) {
                 Text(shots.isBusy ? "正在截图…" : "随时可以截图").font(.ui(16, .semibold))
                 if let error = shots.lastError {
@@ -183,30 +187,15 @@ struct MainView: View {
                         .buttonStyle(UIButtonStyle())
                 }
                 .disabled(shots.isBusy)
-                ViewThatFits(in: .horizontal) {
-                    screenshotActions
-                    screenshotActions.labelStyle(.titleOnly)
-                }
-                .buttonStyle(UIButtonStyle())
-                .disabled(preview == nil)
                 if !shots.history.isEmpty {
-                    Text("最近").font(.ui(12)).foregroundStyle(.secondary).padding(.top, S(4))
-                    historyStrip
+                    historyGrid
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(S(16))
+        .padding(.horizontal, S(UIScale.captureSpacing))
+        .padding(.vertical, S(16))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private var screenshotActions: some View {
-        HStack(spacing: S(8)) {
-            Button { copy() } label: { Label("复制", systemImage: "doc.on.doc") }
-            Button { reveal() } label: { Label("显示", systemImage: "folder") }
-            Button { open() } label: { Label("打开", systemImage: "eye") }
-            DeleteScreenshotButton(url: preview, remove: shots.deleteScreenshot)
-        }
     }
 
     private var previewPane: some View {
@@ -215,7 +204,7 @@ struct MainView: View {
             if let url = preview, let image = NSImage(contentsOf: url) {
                 Image(nsImage: image).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: S(16)))
-                    .screenshotDrag(url)
+                    .screenshotImage(url, actions: actions)
                     .padding(S(6))
             } else {
                 Text("截图后在这里预览").font(.ui(12)).foregroundStyle(.secondary)
@@ -226,30 +215,30 @@ struct MainView: View {
         .overlay(RoundedRectangle(cornerRadius: S(24)).strokeBorder(Color.primary.opacity(0.7), lineWidth: S(5)))
     }
 
-    private var historyStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: S(6)) {
-                ForEach(shots.history, id: \.self) { url in
-                    Button { selected = url } label: {
-                        Group {
-                            if let image = NSImage(contentsOf: url) {
-                                Image(nsImage: image).resizable().scaledToFill()
-                            } else {
-                                Color.gray.opacity(0.2)
-                            }
+    private var historyGrid: some View {
+        let width = S(63)
+        let columns = Array(repeating: GridItem(.fixed(width), spacing: S(8)), count: 4)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: S(8)) {
+            ForEach(shots.history, id: \.self) { url in
+                Button { selected = url } label: {
+                    Group {
+                        if let image = NSImage(contentsOf: url) {
+                            Image(nsImage: image).resizable().scaledToFit()
+                        } else {
+                            Color.gray.opacity(0.2)
                         }
-                        .frame(width: S(44), height: S(64))
-                        .clipShape(RoundedRectangle(cornerRadius: S(6)))
-                        .overlay(RoundedRectangle(cornerRadius: S(6))
-                            .strokeBorder(url == preview ? Color.accentColor : Color.secondary.opacity(0.3),
-                                          lineWidth: url == preview ? 2 : 0.5))
                     }
-                    .buttonStyle(.plain)
-                    .screenshotDrag(url) { selected = url }
+                    .frame(width: width, height: width * 16 / 9)
+                    .background(Color.secondary.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: S(6)))
+                    .overlay(RoundedRectangle(cornerRadius: S(6))
+                        .strokeBorder(url == preview ? Color.accentColor : Color.secondary.opacity(0.3),
+                                      lineWidth: url == preview ? 2 : 0.5))
                 }
+                .buttonStyle(.plain)
+                .screenshotImage(url, actions: actions) { selected = url }
             }
         }
-        .frame(height: S(68))
     }
 
     // MARK: - 状态栏
@@ -271,20 +260,5 @@ struct MainView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, S(14))
         .padding(.vertical, S(8))
-    }
-
-    // MARK: - 动作
-
-    private func copy() {
-        guard let url = preview, let data = try? Data(contentsOf: url) else { return }
-        ImageOutput.copyToPasteboard(data, format: url.pathExtension == "png" ? .png : .jpeg)
-    }
-
-    private func reveal() {
-        if let url = preview { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-    }
-
-    private func open() {
-        if let url = preview { NSWorkspace.shared.open(url) }
     }
 }

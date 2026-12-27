@@ -3,6 +3,7 @@ import AppKit
 /// 截图编排：选定设备 → 截图 → 保存到「下载」→ 复制到剪贴板 → 用预览打开。
 @MainActor
 final class ShotController: ObservableObject {
+    static let historyLimit = 8
     private let manager: DeviceManager
     @Published private(set) var isBusy = false
     /// 最近几张截图（新的在前），供主窗口预览与历史使用
@@ -17,6 +18,7 @@ final class ShotController: ObservableObject {
         self.manager = manager
         history = Settings.historyPaths
             .filter { FileManager.default.fileExists(atPath: $0) }
+            .prefix(Self.historyLimit)
             .map { URL(fileURLWithPath: $0) }
     }
 
@@ -46,7 +48,7 @@ final class ShotController: ObservableObject {
                 }.value
                 let url = result.url
                 ImageOutput.copyToPasteboard(result.data, format: format)
-                history = Array(([url] + history).prefix(8))
+                history = Array(([url] + history).prefix(Self.historyLimit))
                 if Self.openAfterCapture {
                     NSWorkspace.shared.open(url)
                 }

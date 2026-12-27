@@ -44,6 +44,13 @@ enum ImageOutput {
         return url
     }
 
+    @MainActor
+    static func copyScreenshot(_ url: URL, pasteboard: NSPasteboard = .general) -> Bool {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return false }
+        return copyToPasteboard(data, format: url.pathExtension.lowercased() == "png" ? .png : .jpeg,
+                                pasteboard: pasteboard)
+    }
+
     @MainActor @discardableResult
     static func copyToPasteboard(_ data: Data, format: ShotFormat, pasteboard: NSPasteboard = .general) -> Bool {
         let type: NSPasteboard.PasteboardType = format == .png ? .png : NSPasteboard.PasteboardType(UTType.jpeg.identifier)
