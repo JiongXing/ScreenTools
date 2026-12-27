@@ -20,6 +20,10 @@ final class ShotController: ObservableObject {
             .map { URL(fileURLWithPath: $0) }
     }
 
+    func deleteScreenshot(_ url: URL) throws {
+        history = try ScreenshotDeletion.removing(url, from: history)
+    }
+
     func take(_ format: ShotFormat) {
         guard !isBusy else { return } // 截图进行中，忽略重复按键
         setBusy(true)

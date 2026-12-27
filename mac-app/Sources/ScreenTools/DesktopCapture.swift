@@ -34,6 +34,11 @@ final class DesktopCapture: ObservableObject {
             .sink { [weak self] _ in self?.cancel() }.store(in: &observers)
     }
 
+    func deleteScreenshot(_ url: URL) throws {
+        history = try ScreenshotDeletion.removing(url, from: history)
+        defaults.set(history.map(\.path), forKey: "desktopHistory")
+    }
+
     func reload() {
         history = (defaults.stringArray(forKey: "desktopHistory") ?? [])
             .filter { FileManager.default.fileExists(atPath: $0) }.map { URL(fileURLWithPath: $0) }

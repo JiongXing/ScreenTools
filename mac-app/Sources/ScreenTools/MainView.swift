@@ -179,10 +179,9 @@ struct MainView: View {
                         .buttonStyle(UIButtonStyle())
                 }
                 .disabled(shots.isBusy)
-                HStack(spacing: S(8)) {
-                    Button { copy() } label: { Label("复制", systemImage: "doc.on.doc") }
-                    Button { reveal() } label: { Label("显示", systemImage: "folder") }
-                    Button { open() } label: { Label("打开", systemImage: "eye") }
+                ViewThatFits(in: .horizontal) {
+                    screenshotActions
+                    screenshotActions.labelStyle(.titleOnly)
                 }
                 .buttonStyle(UIButtonStyle())
                 .disabled(preview == nil)
@@ -195,6 +194,15 @@ struct MainView: View {
         }
         .padding(S(16))
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var screenshotActions: some View {
+        HStack(spacing: S(8)) {
+            Button { copy() } label: { Label("复制", systemImage: "doc.on.doc") }
+            Button { reveal() } label: { Label("显示", systemImage: "folder") }
+            Button { open() } label: { Label("打开", systemImage: "eye") }
+            DeleteScreenshotButton(url: preview, remove: shots.deleteScreenshot)
+        }
     }
 
     private var previewPane: some View {

@@ -52,6 +52,7 @@ struct DesktopView: View {
                 }
                 Button("显示") { if let current { NSWorkspace.shared.activateFileViewerSelecting([current]) } }
                 Button("打开") { if let current { NSWorkspace.shared.open(current) } }
+                DeleteScreenshotButton(url: current, remove: capture.deleteScreenshot).labelStyle(.titleOnly)
             }
             .buttonStyle(UIButtonStyle()).disabled(current == nil)
             if !capture.history.isEmpty {
