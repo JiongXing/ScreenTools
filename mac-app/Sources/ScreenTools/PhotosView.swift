@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 /// 「手机相册」页：显示、导入、导出及预览手机上的图片和视频。
 struct PhotosView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var manager: DeviceManager
     @ObservedObject var transfer: PhotoTransfer
     @State private var dropTargeted = false

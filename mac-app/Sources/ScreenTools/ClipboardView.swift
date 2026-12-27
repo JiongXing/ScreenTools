@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ClipboardView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var manager: DeviceManager
     @ObservedObject var clipboard: ClipboardController
 

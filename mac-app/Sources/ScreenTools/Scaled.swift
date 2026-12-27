@@ -1,12 +1,39 @@
 import SwiftUI
 
 /// 界面放大倍数。字体、图标、间距、控件都按它逐个放大（不是整体位图缩放），所以保持矢量清晰。
-enum UIScale {
-    static let factor: CGFloat = 1.5
+final class UIScale: ObservableObject {
+    static let shared = UIScale()
+    static let range = 100...200
+    static let step = 10
+    private static let key = "uiScalePercent"
+    private let defaults: UserDefaults
+    @Published private(set) var percent: Int
+    var factor: CGFloat { CGFloat(percent) / 100 }
+    var minimumContentSize: CGSize { CGSize(width: 640 * factor, height: 440 * factor) }
+
+    // 主窗口各工具共用同一档位尺寸。宽度容纳设备栏、预览、间距和一排操作按钮，
+    // 高度容纳工具切换、预览及其上下边距、状态栏。
+    var preferredMainSize: CGSize {
+        let width: CGFloat = 220 + 170 + 52 + 338
+        let height: CGFloat = 48 + 340 + 32 + 40
+        return CGSize(width: (width * factor).rounded(), height: (height * factor).rounded())
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let saved = defaults.integer(forKey: Self.key)
+        percent = Self.range.contains(saved) && saved.isMultiple(of: Self.step) ? saved : 150
+    }
+
+    func setPercent(_ next: Int) {
+        guard Self.range.contains(next), next.isMultiple(of: Self.step), next != percent else { return }
+        percent = next
+        defaults.set(next, forKey: Self.key)
+    }
 }
 
 /// 把基础尺寸（pt）按倍数放大
-func S(_ value: CGFloat) -> CGFloat { value * UIScale.factor }
+func S(_ value: CGFloat) -> CGFloat { value * UIScale.shared.factor }
 
 extension Font {
     /// 基础字号 × 放大倍数
@@ -24,6 +51,7 @@ struct UIButtonStyle: ButtonStyle {
     }
 
     private struct StyledLabel: View {
+        @ObservedObject private var scale = UIScale.shared
         let configuration: ButtonStyle.Configuration
         let prominent: Bool
         @Environment(\.isEnabled) private var enabled
@@ -45,6 +73,7 @@ struct UIButtonStyle: ButtonStyle {
 
 /// 放大后的复选框
 struct UICheckToggleStyle: ToggleStyle {
+    @ObservedObject private var scale = UIScale.shared
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: S(6)) {
@@ -60,9 +89,11 @@ struct UICheckToggleStyle: ToggleStyle {
 
 /// 放大后的滑块
 struct UISlider: View {
+    @ObservedObject private var scale = UIScale.shared
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+    var onCommit: (Double) -> Void = { _ in }
 
     var body: some View {
         GeometryReader { geo in
@@ -82,8 +113,16 @@ struct UISlider: View {
                 let f = min(1, max(0, (drag.location.x - knob / 2) / span))
                 let raw = range.lowerBound + f * (range.upperBound - range.lowerBound)
                 value = min(range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
+            }.onEnded { _ in
+                onCommit(value)
             })
         }
         .frame(height: S(24))
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { value }, set: { newValue in
+                value = newValue
+                onCommit(newValue)
+            }), in: range, step: step)
+        }
     }
 }

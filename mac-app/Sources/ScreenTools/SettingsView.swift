@@ -5,12 +5,13 @@ import SwiftUI
 
 /// 点击后按下新的组合键即可录入，Esc 取消。用本地事件监听捕获按键，不依赖 AppKit 视图的点击测试，放大后也正常。
 struct HotKeyRecorder: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var key: DesktopHotKey
     @State private var recording = false
     @State private var monitor: Any?
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: S(6)) {
             Button(recording ? "按下新的组合键…" : key.spec.display) { toggle() }
                 .buttonStyle(UIButtonStyle())
                 .frame(minWidth: S(120))
@@ -56,8 +57,17 @@ struct HotKeyRecorder: View {
 }
 
 struct SettingsView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var desktopKey: DesktopHotKey
+    let contentSizeChanged: (CGSize) -> Void
+    let scaleChanged: () -> Void
 
+    // 首次显示前按固定排版宽度测量完整表单，避免滚动容器的可见高度影响结果。
+    var fittingSize: CGSize {
+        NSHostingView(rootView: settingsContent).fittingSize
+    }
+
+    @State private var pendingScale = Double(UIScale.shared.percent)
     @State private var quality = Settings.jpegQuality
     @AppStorage(Settings.phoneFolderKey) private var phoneFolder: String?
     @AppStorage(Settings.desktopFolderKey) private var desktopFolder: String?
@@ -65,9 +75,18 @@ struct SettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        ScrollView {
-            settingsContent
-        }.frame(width: S(530), height: min(S(540), (NSScreen.main?.visibleFrame.height ?? 800) - 80))
+        ScrollViewReader { proxy in
+            ScrollView([.horizontal, .vertical]) {
+                settingsContent
+                    .background(GeometryReader { geometry in
+                        Color.clear.onChange(of: geometry.size) { contentSizeChanged($0) }
+                    })
+            }
+            .onChange(of: scale.percent) { _ in
+                scaleChanged()
+                proxy.scrollTo("uiScale", anchor: .bottomTrailing)
+            }
+        }
     }
 
     private var settingsContent: some View {
@@ -100,11 +119,24 @@ struct SettingsView: View {
             section("通用") {
                 Toggle("开机自动启动", isOn: $launchAtLogin).toggleStyle(UICheckToggleStyle())
                 Toggle("允许外部工具通过 screentools:// 触发截图 / 压暗", isOn: $allowURL).toggleStyle(UICheckToggleStyle())
+                row("界面缩放 \(Int(pendingScale))%") {
+                    // 拖动时保持滑轨位置稳定，松开后再调整两个窗口。
+                    UISlider(value: $pendingScale,
+                             range: Double(UIScale.range.lowerBound)...Double(UIScale.range.upperBound),
+                             step: Double(UIScale.step)) { value in
+                        scale.setPercent(Int(value))
+                    }
+                    .frame(width: S(200))
+                    .accessibilityLabel("界面缩放")
+                    .accessibilityValue("\(Int(pendingScale))%")
+                }
+                .id("uiScale")
             }
         }
         .font(.ui(13))
         .padding(S(20))
-        .frame(width: S(520), alignment: .leading)
+        .frame(width: S(520).rounded(), alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: quality) { Settings.jpegQuality = $0 }
         .onChange(of: allowURL) { Settings.allowURLScheme = $0 }
         .onChange(of: launchAtLogin) { enabled in

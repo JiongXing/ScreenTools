@@ -2,6 +2,7 @@ import SwiftUI
 import ImageIO
 
 struct DesktopView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var capture: DesktopCapture
     @ObservedObject var key: DesktopHotKey
     @State private var selection: URL?

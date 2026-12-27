@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 「屏幕压暗」页：原菜单栏里的压暗/恢复、压暗程度、屏幕数量和说明都放在这里。
 struct DimmerView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var dimmer: ScreenDimmer
 
     var body: some View {

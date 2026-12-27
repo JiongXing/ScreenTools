@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    private var appliedFactor = UIScale.shared.factor
     private var keyMonitor: Any?
     private var isTerminationPending = false
 
@@ -137,19 +138,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 窗口
 
     private func showSettings() {
-        if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(desktopKey: desktop.hotKey)))
-            window.title = "屏幕工具箱 设置"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
-        } else {
-            // 重新创建内容以读取最新偏好
-            settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView(desktopKey: desktop.hotKey))
-        }
+        let settings = SettingsView(desktopKey: desktop.hotKey, contentSizeChanged: { [weak self] size in
+            guard let self, let window = self.settingsWindow else { return }
+            self.resize(window, to: size)
+        }, scaleChanged: { [weak self] in
+            guard let self, let window = self.mainWindow else { return }
+            self.resizeMainWindow(window)
+        })
+        let host = NSHostingController(rootView: settings)
+        host.sizingOptions = []
+        let window = settingsWindow ?? NSWindow(contentViewController: host)
+        window.title = "屏幕工具箱 设置"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        if settingsWindow != nil { window.contentViewController = host }
+        let firstOpen = settingsWindow == nil
+        settingsWindow = window
+        resize(window, to: settings.fittingSize)
+        if firstOpen { window.center() }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func resizeMainWindow(_ window: NSWindow) {
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        appliedFactor = UIScale.shared.factor
+        resize(window, to: UIScale.shared.preferredMainSize)
+    }
+
+    private func resize(_ window: NSWindow, to size: NSSize) {
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        let visible = (window.screen ?? NSScreen.main)?.visibleFrame ?? frame
+        frame.size.width = min(frame.width, visible.width)
+        frame.size.height = min(frame.height, visible.height)
+        frame.origin.x = max(visible.minX, min(window.frame.minX, visible.maxX - frame.width))
+        frame.origin.y = max(visible.minY, min(window.frame.maxY, visible.maxY) - frame.height)
+        window.setFrame(frame, display: true)
+    }
+
+    @objc private func mainWindowExitedFullScreen(_ notification: Notification) {
+        if let window = mainWindow, appliedFactor != UIScale.shared.factor { resizeMainWindow(window) }
     }
 
     private func showMainWindow() {
@@ -161,8 +189,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.onClose = { [weak self] in self?.photos.cancel() }
             window.title = "屏幕工具箱"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.setContentSize(NSSize(width: 720 * UIScale.factor, height: 480 * UIScale.factor))
-            window.contentMinSize = NSSize(width: 640 * UIScale.factor, height: 440 * UIScale.factor)
+            window.contentMinSize = NSSize(width: 640, height: 440)
+            resizeMainWindow(window)
+            NotificationCenter.default.addObserver(self, selector: #selector(mainWindowExitedFullScreen),
+                                                   name: NSWindow.didExitFullScreenNotification, object: window)
             window.isReleasedWhenClosed = false
             window.center()
             mainWindow = window

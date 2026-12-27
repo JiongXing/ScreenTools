@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct GzipView: View {
+    @ObservedObject private var scale = UIScale.shared
     @ObservedObject var controller: GzipController
 
     var body: some View {
@@ -66,7 +67,7 @@ struct GzipView: View {
                         .frame(width: S(140)).disabled(controller.result?.formattedText == nil)
                     }
                     .frame(height: S(26))
-                    GzipResultTextView(text: controller.displayedText)
+                    GzipResultTextView(text: controller.displayedText, factor: scale.factor)
                         .overlay(alignment: .topLeading) {
                             if controller.result == nil {
                                 Text(controller.isBusy ? "正在解析…" : "解析结果会显示在这里")
@@ -149,6 +150,7 @@ struct GzipView: View {
 /// Plain read-only NSTextView keeps native selection and copy without allowing edits.
 private struct GzipResultTextView: NSViewRepresentable {
     let text: String
+    let factor: CGFloat
     final class Coordinator { var text: String? }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -160,10 +162,8 @@ private struct GzipResultTextView: NSViewRepresentable {
             view.isEditable = false
             view.isSelectable = true
             view.isRichText = false
-            view.font = .monospacedSystemFont(ofSize: S(13), weight: .regular)
             view.textColor = .textColor
             view.backgroundColor = .textBackgroundColor
-            view.textContainerInset = NSSize(width: S(8), height: S(8))
             view.isHorizontallyResizable = true
             view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             view.textContainer?.widthTracksTextView = false
@@ -174,7 +174,12 @@ private struct GzipResultTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard context.coordinator.text != text, let view = scroll.documentView as? NSTextView else { return }
+        guard let view = scroll.documentView as? NSTextView else { return }
+        if view.font?.pointSize != 13 * factor {
+            view.font = .monospacedSystemFont(ofSize: 13 * factor, weight: .regular)
+            view.textContainerInset = NSSize(width: 8 * factor, height: 8 * factor)
+        }
+        guard context.coordinator.text != text else { return }
         context.coordinator.text = text
         view.string = text
         view.setSelectedRange(NSRange(location: 0, length: 0))

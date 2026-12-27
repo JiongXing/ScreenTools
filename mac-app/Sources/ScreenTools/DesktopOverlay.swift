@@ -24,6 +24,8 @@ final class DesktopCanvas: NSView {
     private var tool: DesktopMark.Tool?
     private var anchor: CGPoint?
     private var pending: DesktopMark?
+    // 保留原先 150% 时的工具栏大小，选区和标注始终使用屏幕坐标。
+    private let uiFactor = UIScale.shared.factor / 1.5
     private let bar = NSView()
     private var buttons: [NSButton] = []
 
@@ -32,18 +34,20 @@ final class DesktopCanvas: NSView {
         super.init(frame: NSRect(origin: .zero, size: size))
         bar.wantsLayer = true
         bar.layer?.backgroundColor = NSColor(white: 0.13, alpha: 0.98).cgColor
-        bar.layer?.cornerRadius = 10
+        bar.layer?.cornerRadius = 10 * uiFactor
         bar.appearance = NSAppearance(named: .darkAqua)
         let items = [("rectangle", "矩形"), ("arrow.up.right", "箭头"), ("square.fill", "纯色遮挡"),
                      ("arrow.uturn.backward", "撤销 ⌘Z"), ("xmark", "取消 Esc"), ("checkmark", "完成 Enter")]
-        bar.setFrameSize(NSSize(width: items.count * 38 + 8, height: 42))
+        bar.setFrameSize(NSSize(width: CGFloat(items.count * 38 + 8) * uiFactor, height: 42 * uiFactor))
         for (index, item) in items.enumerated() {
             let button = NSButton(image: NSImage(systemSymbolName: item.0, accessibilityDescription: item.1)!,
                                   target: self, action: #selector(press))
             button.isBordered = false
             button.toolTip = item.1
             button.tag = index
-            button.frame = NSRect(x: 6 + index * 38, y: 5, width: 34, height: 32)
+            button.symbolConfiguration = .init(pointSize: 14 * uiFactor, weight: .regular)
+            button.frame = NSRect(x: CGFloat(6 + index * 38) * uiFactor, y: 5 * uiFactor,
+                                  width: 34 * uiFactor, height: 32 * uiFactor)
             button.contentTintColor = index == 5 ? .systemGreen : .white
             buttons.append(button)
             bar.addSubview(button)
@@ -160,16 +164,16 @@ final class DesktopCanvas: NSView {
         c.setStrokeColor(NSColor.systemTeal.cgColor)
         c.stroke(rect, width: 1.5)
         let px = shot.pixels
-        label("\(Int(px.width)) × \(Int(px.height))", at: CGPoint(x: max(6, min(rect.minX, bounds.width - 130)),
-                  y: min(bounds.height - 25, rect.maxY + 4)))
+        label("\(Int(px.width)) × \(Int(px.height))", at: CGPoint(x: max(6, min(rect.minX, bounds.width - 130 * uiFactor)),
+                  y: min(bounds.height - 25 * uiFactor, rect.maxY + 4)))
     }
 
     private func label(_ string: String, at p: CGPoint) {
-        let text = NSAttributedString(string: string, attributes: [.font: NSFont.systemFont(ofSize: 13),
+        let text = NSAttributedString(string: string, attributes: [.font: NSFont.systemFont(ofSize: 13 * uiFactor),
                                                                   .foregroundColor: NSColor.white])
         let rect = CGRect(origin: p, size: text.size())
         NSColor(white: 0.1, alpha: 0.88).setFill()
-        NSBezierPath(roundedRect: rect.insetBy(dx: -6, dy: -3), xRadius: 5, yRadius: 5).fill()
+        NSBezierPath(roundedRect: rect.insetBy(dx: -6 * uiFactor, dy: -3 * uiFactor), xRadius: 5, yRadius: 5).fill()
         text.draw(at: p)
     }
 }

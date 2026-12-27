@@ -4,6 +4,7 @@ import SwiftUI
 /// 主窗口：顶部切换六个工具；截图、相册和剪贴板共用设备列表。
 /// 所有尺寸都经过 S()/.ui() 逐个放大。
 struct MainView: View {
+    @ObservedObject private var scale = UIScale.shared
     enum Tool { case capture, desktop, photos, clipboard, dim, gzip }
 
     @ObservedObject var manager: DeviceManager
@@ -21,6 +22,18 @@ struct MainView: View {
     private var preview: URL? { selected ?? shots.history.first }
 
     var body: some View {
+        GeometryReader { geometry in
+            let minimum = scale.minimumContentSize
+            ScrollView([.horizontal, .vertical]) {
+                tools
+                    .frame(width: max(geometry.size.width, minimum.width),
+                           height: max(geometry.size.height, minimum.height))
+            }
+        }
+        .onChange(of: shots.history) { _ in selected = nil }
+    }
+
+    private var tools: some View {
         VStack(spacing: 0) {
             toolPicker
             Divider()
@@ -53,7 +66,6 @@ struct MainView: View {
                 GzipView(controller: gzip)
             }
         }
-        .onChange(of: shots.history) { _ in selected = nil }
     }
 
     private var toolPicker: some View {
