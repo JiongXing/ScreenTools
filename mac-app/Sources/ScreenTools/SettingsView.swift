@@ -6,6 +6,7 @@ import SwiftUI
 /// 点击后按下新的组合键即可录入，Esc 取消。用本地事件监听捕获按键，不依赖 AppKit 视图的点击测试，放大后也正常。
 struct HotKeyRecorder: View {
     @Binding var spec: HotKeySpec?
+    var clearable = true
     @State private var recording = false
     @State private var monitor: Any?
 
@@ -14,7 +15,7 @@ struct HotKeyRecorder: View {
             Button(recording ? "按下新的组合键…" : (spec?.display ?? "未设置")) { toggle() }
                 .buttonStyle(UIButtonStyle())
                 .frame(minWidth: S(120))
-            if spec != nil && !recording {
+            if clearable && spec != nil && !recording {
                 Button { spec = nil } label: { Image(systemName: "xmark.circle.fill").font(.ui(15)) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -29,6 +30,7 @@ struct HotKeyRecorder: View {
     }
 
     private func start() {
+        guard !HotKeySpec.isRecording else { NSSound.beep(); return }
         recording = true
         HotKeySpec.isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -47,6 +49,7 @@ struct HotKeyRecorder: View {
     }
 
     private func stop() {
+        guard recording else { return }
         recording = false
         HotKeySpec.isRecording = false
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -55,6 +58,19 @@ struct HotKeyRecorder: View {
 }
 
 struct SettingsView: View {
+    @ObservedObject var desktopKey: DesktopHotKey
+
+    private func phone(_ key: Binding<HotKeySpec?>) -> Binding<HotKeySpec?> {
+        Binding(get: { key.wrappedValue }, set: { value in
+            guard !desktopKey.spec.sameKeys(value) else {
+                desktopKey.warning = "该组合键已用于电脑截图"
+                return
+            }
+            desktopKey.warning = nil
+            key.wrappedValue = value
+        })
+    }
+
     @State private var jpegKey = Settings.jpegHotKey
     @State private var pngKey = Settings.pngHotKey
     @State private var quality = Settings.jpegQuality
@@ -63,10 +79,33 @@ struct SettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        VStack(alignment: .leading, spacing: S(18)) {
-            section("快捷键") {
-                row("截图（JPEG）") { HotKeyRecorder(spec: $jpegKey) }
-                row("截图（PNG）") { HotKeyRecorder(spec: $pngKey) }
+        ScrollView {
+            settingsContent
+        }.frame(width: S(530), height: min(S(540), (NSScreen.main?.visibleFrame.height ?? 800) - 80))
+    }
+
+    private var settingsContent: some View {
+        VStack(alignment: .leading, spacing: S(14)) {
+            section("电脑截图") {
+                HStack {
+                    Toggle("全局快捷键", isOn: Binding(get: { desktopKey.enabled }, set: desktopKey.setEnabled))
+                        .toggleStyle(UICheckToggleStyle())
+                    Spacer()
+                    HotKeyRecorder(spec: Binding(get: { desktopKey.spec },
+                        set: { if let key = $0 { desktopKey.change(key) } }), clearable: false)
+                    Button("恢复默认") { desktopKey.change(.desktopDefault) }.buttonStyle(UIButtonStyle())
+                }
+                HStack {
+                    Text(desktopKey.status == .active ? "已启用" : desktopKey.enabled ? "当前未启用" : "已关闭")
+                    if let warning = desktopKey.warning { Text(warning).foregroundStyle(.orange) }
+                    if desktopKey.enabled && desktopKey.status != .active {
+                        Button("重新检测") { desktopKey.setEnabled(true) }
+                    }
+                }.font(.ui(11)).foregroundStyle(.secondary)
+            }
+            section("手机截图") {
+                row("截图（JPEG）") { HotKeyRecorder(spec: phone($jpegKey)) }
+                row("截图（PNG）") { HotKeyRecorder(spec: phone($pngKey)) }
                 Text("默认不设置快捷键。截图快捷键仅在本 App 处于前台时有效：点击按钮后按下组合键（需含 ⌘、⌃ 或 ⌥）。⌘W 关闭窗口（不退出），⌘Q 退出。")
                     .font(.ui(11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

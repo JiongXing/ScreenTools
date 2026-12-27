@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Dock 应用：没有菜单栏图标。关闭窗口不会退出进程，点 Dock 图标可重新打开窗口。
-/// 截图快捷键只在本 App 处于前台时有效（本地事件监听，不需要任何系统权限）；
+/// 手机截图快捷键只在本 App 处于前台时有效（本地事件监听，不需要任何系统权限）；
 /// 屏幕压暗的 ⌃⌥⌘B / ⌃⌥⌘R 是全局快捷键。
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var clipboard = ClipboardController(manager: manager)
     private let gzip = GzipController()
     private let dimmer = ScreenDimmer()
+    private lazy var desktop = DesktopCapture(dimmer: dimmer)
 
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
@@ -33,10 +34,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dimmer.stop()
             exit(passed ? 0 : 1)
         }
+        desktop.hotKey.start()
         PhotoPreviewSession.cleanupStaleSessions()
         NSApp.mainMenu = makeMainMenu()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated { self?.handleKey(event) ?? event }
+            MainActor.assumeIsolated { self?.handleKey(event) == nil } ? nil : event
         }
         NotificationCenter.default.addObserver(forName: .showSettings, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.showSettings() }
@@ -57,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        desktop.cancel()
+        desktop.hotKey.stop()
         gzip.cancel()
         photos.cancel()
         photos.previewController.close()
@@ -83,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 返回 nil 表示事件已处理
     private func handleKey(_ event: NSEvent) -> NSEvent? {
+        if desktop.handle(event) { return nil }
         guard !HotKeySpec.isRecording else { return event }
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if mods == .command {
@@ -135,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(desktopKey: desktop.hotKey)))
             window.title = "屏幕工具箱 设置"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
@@ -143,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow = window
         } else {
             // 重新创建内容以读取最新偏好
-            settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView())
+            settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView(desktopKey: desktop.hotKey))
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -151,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showMainWindow() {
         if mainWindow == nil {
-            let host = NSHostingController(rootView: MainView(manager: manager, shots: shots, transfer: photos, dimmer: dimmer, clipboard: clipboard, gzip: gzip))
+            let host = NSHostingController(rootView: MainView(manager: manager, shots: shots, transfer: photos, dimmer: dimmer, clipboard: clipboard, gzip: gzip, desktop: desktop))
             host.sizingOptions = []
             let window = PhotoPreviewHostingWindow(contentViewController: host)
             window.photoPreview = photos.previewController

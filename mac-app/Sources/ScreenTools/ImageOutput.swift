@@ -35,12 +35,19 @@ enum ImageOutput {
     }
 
     /// 与原脚本一致：剪贴板里放图片数据本身（PNG 或 JPEG）。
-    @MainActor
-    static func copyToPasteboard(_ data: Data, format: ShotFormat) {
+    static func saveDesktop(_ data: Data, under base: URL) throws -> URL {
+        let dir = base.appendingPathComponent("电脑截图", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = uniqueURL(in: dir, base: "电脑截图_" + timestamp(), ext: "png")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    @MainActor @discardableResult
+    static func copyToPasteboard(_ data: Data, format: ShotFormat, pasteboard: NSPasteboard = .general) -> Bool {
         let type: NSPasteboard.PasteboardType = format == .png ? .png : NSPasteboard.PasteboardType(UTType.jpeg.identifier)
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setData(data, forType: type)
+        return pasteboard.setData(data, forType: type)
     }
 
     /// 缩小到 32×32 采样，几乎全黑则认为截到的是黑屏（如 Android 的 FLAG_SECURE 页面）。
