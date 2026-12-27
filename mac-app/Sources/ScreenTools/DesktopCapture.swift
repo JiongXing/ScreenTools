@@ -20,7 +20,7 @@ final class DesktopCapture: ObservableObject {
     private var editing: Bool { loading != nil || !panels.isEmpty }
 
     init(dimmer: ScreenDimmer, defaults: UserDefaults = .standard, pasteboard: NSPasteboard = .general,
-         directory: @escaping () -> URL = { ImageOutput.saveDirectory }) {
+         directory: @escaping () -> URL = { ImageOutput.desktopDirectory }) {
         self.defaults = defaults
         self.pasteboard = pasteboard
         self.directory = directory

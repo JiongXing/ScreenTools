@@ -9,11 +9,14 @@ enum ShotFormat {
 
 enum ImageOutput {
     static var saveDirectory: URL {
-        if let path = Settings.saveDirectoryPath { return URL(fileURLWithPath: path, isDirectory: true) }
-        return FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        Settings.folder(UserDefaults.standard.string(forKey: Settings.phoneFolderKey), fallback: Settings.downloads)
     }
 
-    /// 把辅助进程写出的 PNG 存到「下载」文件夹，返回最终文件路径。
+    static var desktopDirectory: URL {
+        Settings.folder(UserDefaults.standard.string(forKey: Settings.desktopFolderKey), fallback: Settings.desktopDefault)
+    }
+
+    /// 把辅助进程写出的 PNG 存到手机截图目录，返回最终文件路径。
     static func save(pngAt source: URL, as format: ShotFormat, prefix: String) throws -> URL {
         let dir = saveDirectory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -34,9 +37,7 @@ enum ImageOutput {
         return dest
     }
 
-    /// 与原脚本一致：剪贴板里放图片数据本身（PNG 或 JPEG）。
-    static func saveDesktop(_ data: Data, under base: URL) throws -> URL {
-        let dir = base.appendingPathComponent("电脑截图", isDirectory: true)
+    static func saveDesktop(_ data: Data, under dir: URL) throws -> URL {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = uniqueURL(in: dir, base: "电脑截图_" + timestamp(), ext: "png")
         try data.write(to: url, options: .atomic)

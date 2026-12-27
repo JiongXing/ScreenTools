@@ -4,6 +4,23 @@ import Carbon
 @testable import ScreenTools
 
 final class DesktopTests: XCTestCase {
+    func testIndependentScreenshotFolders() throws {
+        let name = UUID().uuidString
+        let store = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        store.set("/tmp/old", forKey: Settings.phoneFolderKey)
+        Settings.migrateFolders(in: store)
+        store.set("/tmp/phone", forKey: Settings.phoneFolderKey)
+        Settings.migrateFolders(in: store)
+        XCTAssertEqual(store.string(forKey: Settings.desktopFolderKey), "/tmp/old/电脑截图")
+        store.set("/tmp/mac", forKey: Settings.desktopFolderKey)
+        XCTAssertEqual(store.string(forKey: Settings.phoneFolderKey), "/tmp/phone")
+        store.removeObject(forKey: Settings.desktopFolderKey)
+        Settings.migrateFolders(in: store)
+        XCTAssertNil(store.object(forKey: Settings.desktopFolderKey))
+        XCTAssertEqual(Settings.folder(nil, fallback: Settings.desktopDefault).path, Settings.downloads.path)
+    }
+
     private func image(_ scale: Int) -> CGImage {
         let n = scale * 400
         let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0,
@@ -46,7 +63,7 @@ final class DesktopTests: XCTestCase {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }
             let url = try ImageOutput.saveDesktop(data, under: root)
-            XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "电脑截图")
+            XCTAssertEqual(url.deletingLastPathComponent().path, root.path)
             XCTAssertNotEqual(try ImageOutput.saveDesktop(data, under: root), url)
             XCTAssertEqual(try Data(contentsOf: url), data)
             XCTAssertThrowsError(try ImageOutput.saveDesktop(data, under: url))

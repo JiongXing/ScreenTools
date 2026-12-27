@@ -5,7 +5,7 @@ struct DesktopView: View {
     @ObservedObject var capture: DesktopCapture
     @ObservedObject var key: DesktopHotKey
     @State private var selection: URL?
-    @AppStorage("saveDirectory") private var folder = ""
+    @AppStorage(Settings.desktopFolderKey) private var folder: String?
     private var current: URL? { selection ?? capture.history.first }
 
     var body: some View {
@@ -74,7 +74,7 @@ struct DesktopView: View {
             }
             Divider()
             HStack {
-                Text("保存位置  " + (folder.isEmpty ? ImageOutput.saveDirectory.path : folder) + "/电脑截图")
+                Text("保存位置  " + Settings.folder(folder, fallback: Settings.desktopDefault).path)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button(action: settings) { Image(systemName: "gearshape") }.buttonStyle(.plain)

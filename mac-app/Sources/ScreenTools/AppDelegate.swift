@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 /// Dock 应用：没有菜单栏图标。关闭窗口不会退出进程，点 Dock 图标可重新打开窗口。
-/// 手机截图快捷键只在本 App 处于前台时有效（本地事件监听，不需要任何系统权限）；
 /// 屏幕压暗的 ⌃⌥⌘B / ⌃⌥⌘R 是全局快捷键。
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -34,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dimmer.stop()
             exit(passed ? 0 : 1)
         }
+        Settings.migrateFolders()
         desktop.hotKey.start()
         PhotoPreviewSession.cleanupStaleSessions()
         NSApp.mainMenu = makeMainMenu()
@@ -98,8 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             default: break
             }
         }
-        if let spec = Settings.jpegHotKey, spec.matches(event) { shots.take(.jpeg); return nil }
-        if let spec = Settings.pngHotKey, spec.matches(event) { shots.take(.png); return nil }
         return event
     }
 

@@ -13,6 +13,7 @@ struct MainView: View {
     @ObservedObject var clipboard: ClipboardController
     @ObservedObject var gzip: GzipController
     let desktop: DesktopCapture
+    @AppStorage(Settings.phoneFolderKey) private var phoneFolder: String?
     @State private var tool = Tool.capture
     @State private var selected: URL?
     @State private var openAfter = ShotController.openAfterCapture
@@ -53,12 +54,6 @@ struct MainView: View {
             }
         }
         .onChange(of: shots.history) { _ in selected = nil }
-    }
-
-    private var hotKeyHint: String {
-        let parts = [Settings.jpegHotKey.map { "\($0.display)（JPEG）" }, Settings.pngHotKey.map { "\($0.display)（PNG）" }]
-            .compactMap { $0 }
-        return parts.isEmpty ? "可在设置里添加截图快捷键" : "在任何位置按 " + parts.joined(separator: " 或 ")
     }
 
     private var toolPicker: some View {
@@ -163,10 +158,7 @@ struct MainView: View {
         HStack(alignment: .top, spacing: S(20)) {
             previewPane
             VStack(alignment: .leading, spacing: S(14)) {
-                VStack(alignment: .leading, spacing: S(2)) {
-                    Text(shots.isBusy ? "正在截图…" : "随时可以截图").font(.ui(16, .semibold))
-                    Text(hotKeyHint).font(.ui(12)).foregroundStyle(.secondary)
-                }
+                Text(shots.isBusy ? "正在截图…" : "随时可以截图").font(.ui(16, .semibold))
                 if let error = shots.lastError {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.ui(12)).foregroundStyle(.orange)
@@ -252,7 +244,7 @@ struct MainView: View {
 
     private var statusBar: some View {
         HStack(spacing: S(14)) {
-            Label("保存到「\(ImageOutput.saveDirectory.lastPathComponent)」", systemImage: "arrow.down.circle")
+            Label("保存到「\(Settings.folder(phoneFolder, fallback: Settings.downloads).lastPathComponent)」", systemImage: "arrow.down.circle")
             Spacer()
             Toggle("截图后用预览打开", isOn: $openAfter)
                 .toggleStyle(UICheckToggleStyle())

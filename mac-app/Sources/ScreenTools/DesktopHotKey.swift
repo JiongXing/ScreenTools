@@ -24,7 +24,7 @@ final class DesktopHotKey: ObservableObject {
     enum Status { case disabled, active, conflict, failed }
     @Published private(set) var status = Status.disabled
     @Published private(set) var spec: HotKeySpec
-    @Published var warning: String?
+    @Published private(set) var warning: String?
     var enabled: Bool { status != .disabled }
     var action: (() -> Void)?
     private var handler: EventHandlerRef?
@@ -79,7 +79,7 @@ final class DesktopHotKey: ObservableObject {
     }
 
     private func register(_ key: HotKeySpec, into next: inout EventHotKeyRef?) -> Status {
-        if key.reserved || key.sameKeys(Settings.jpegHotKey) || key.sameKeys(Settings.pngHotKey) { return .conflict }
+        if key.reserved { return .conflict }
         var list: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&list) == noErr,
               let keys = list?.takeRetainedValue() as? [[String: Any]] else { return .failed }
