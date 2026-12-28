@@ -5,6 +5,16 @@ final class ScreenshotActions: NSObject, ObservableObject {
     @Published var pendingDeletion: URL?
     @Published var toastID: UUID?
 
+    var didSave: (URL) -> Void = { _ in }
+
+    func edit(_ url: URL) {
+        ScreenshotEditor.open(url, didSave: didSave)
+    }
+
+    @objc private func editImage(_ item: NSMenuItem) {
+        if let url = item.representedObject as? URL { edit(url) }
+    }
+
     func copyImage(_ url: URL, pasteboard: NSPasteboard = .general) {
         let success = ImageOutput.copyScreenshot(url, pasteboard: pasteboard)
         toastID = success ? UUID() : nil
@@ -15,7 +25,8 @@ final class ScreenshotActions: NSObject, ObservableObject {
     func menu(for url: URL) -> NSMenu {
         let menu = NSMenu()
         for (title, symbol, action) in [
-            ("打开", "arrow.up.forward.app", #selector(openImage)),
+            ("编辑", "pencil", #selector(editImage)),
+            ("用默认应用打开", "arrow.up.forward.app", #selector(openImage)),
             ("在 Finder 中显示", "folder", #selector(revealImage)),
             ("复制", "doc.on.doc", #selector(copyItem)),
             ("删除", "trash", #selector(deleteItem))
@@ -48,7 +59,7 @@ final class ScreenshotActions: NSObject, ObservableObject {
 extension View {
     func screenshotImage(_ url: URL, actions: ScreenshotActions, select: (() -> Void)? = nil) -> some View {
         overlay(ScreenshotDragSource(url: url, actions: actions, select: select))
-            .help("右键查看操作，双击打开，⌘C 复制当前预览，拖动分享原图")
+            .help("右键查看操作，双击编辑，⌘C 复制当前预览，拖动分享原图")
     }
 }
 
@@ -110,7 +121,7 @@ private struct ScreenshotDragSource: NSViewRepresentable {
             defer { press = nil }
             guard let press, press.url == url, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
             select?()
-            if event.clickCount == 2 { NSWorkspace.shared.open(press.url) }
+            if event.clickCount == 2 { actions?.edit(press.url) }
         }
 
         override func mouseDragged(with event: NSEvent) {

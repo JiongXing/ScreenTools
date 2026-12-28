@@ -18,7 +18,6 @@ struct MainView: View {
     @State private var tool = Tool.capture
     @StateObject private var actions = ScreenshotActions()
     @State private var selected: URL?
-    @State private var openAfter = ShotController.openAfterCapture
 
     private var preview: URL? { selected ?? shots.history.first }
 
@@ -173,6 +172,7 @@ struct MainView: View {
         HStack(alignment: .top, spacing: S(UIScale.captureSpacing)) {
             previewPane
                 .modifier(ScreenshotFeedback(actions: actions, remove: shots.deleteScreenshot))
+                .onAppear { actions.didSave = shots.recordScreenshot }
             VStack(alignment: .leading, spacing: S(14)) {
                 Text(shots.isBusy ? "正在截图…" : "随时可以截图").font(.ui(16, .semibold))
                 if let error = shots.lastError {
@@ -247,9 +247,6 @@ struct MainView: View {
         HStack(spacing: S(14)) {
             Label("保存到「\(Settings.folder(phoneFolder, fallback: Settings.downloads).lastPathComponent)」", systemImage: "arrow.down.circle")
             Spacer()
-            Toggle("截图后用预览打开", isOn: $openAfter)
-                .toggleStyle(UICheckToggleStyle())
-                .onChange(of: openAfter) { ShotController.openAfterCapture = $0 }
             Button { NotificationCenter.default.post(name: .showSettings, object: nil) } label: {
                 Image(systemName: "gearshape").font(.ui(15))
             }

@@ -74,10 +74,12 @@ enum DesktopFrames {
 }
 
 struct DesktopMark {
-    enum Tool: Int { case box, arrow, cover }
+    enum Tool: Int { case box, arrow, cover, ellipse }
     let tool: Tool
     let start: CGPoint
     let end: CGPoint
+    var color: CGColor?
+    var lineWidth: CGFloat = 3
     var rect: CGRect {
         CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y).standardized
     }
@@ -85,18 +87,19 @@ struct DesktopMark {
     func draw(in c: CGContext) {
         c.saveGState()
         defer { c.restoreGState() }
-        c.setLineWidth(3)
-        c.setStrokeColor(CGColor(srgbRed: 1, green: 0.12, blue: 0.14, alpha: 1))
+        c.setLineWidth(lineWidth)
+        c.setStrokeColor(color ?? CGColor(srgbRed: 1, green: 0.12, blue: 0.14, alpha: 1))
         switch tool {
         case .box: c.stroke(rect)
+        case .ellipse: c.strokeEllipse(in: rect)
         case .cover:
             c.setShouldAntialias(false)
-            c.setFillColor(CGColor(gray: 0, alpha: 1))
+            c.setFillColor(color ?? CGColor(gray: 0, alpha: 1))
             c.fill(rect.integral)
         case .arrow:
             let dx = end.x - start.x, dy = end.y - start.y
             let length = hypot(dx, dy)
-            let head = min(14, length * 0.5)
+            let head = min(14 * lineWidth / 3, length * 0.5)
             c.translateBy(x: end.x, y: end.y)
             c.rotate(by: atan2(dy, dx))
             c.setLineCap(.round)

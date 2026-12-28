@@ -34,6 +34,12 @@ final class DesktopCapture: ObservableObject {
             .sink { [weak self] _ in self?.cancel() }.store(in: &observers)
     }
 
+    func recordScreenshot(_ url: URL) {
+        reload()
+        history = Array(([url] + history.filter { $0 != url }).prefix(8))
+        defaults.set(history.map(\.path), forKey: "desktopHistory")
+    }
+
     func deleteScreenshot(_ url: URL) throws {
         history = try ScreenshotDeletion.removing(url, from: history)
         defaults.set(history.map(\.path), forKey: "desktopHistory")
@@ -135,9 +141,7 @@ final class DesktopCapture: ObservableObject {
                     let url = try await Task.detached(priority: .userInitiated) {
                         try ImageOutput.saveDesktop(data, under: directory)
                     }.value
-                    reload()
-                    history = Array(([url] + history.filter { $0 != url }).prefix(8))
-                    defaults.set(history.map(\.path), forKey: "desktopHistory")
+                    recordScreenshot(url)
                     if !copied { warn("已保存截图，复制失败") }
                 } catch {
                     warn((copied ? "已复制，保存失败。" : "复制和保存失败。") + error.localizedDescription)

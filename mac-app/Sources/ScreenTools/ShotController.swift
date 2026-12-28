@@ -1,6 +1,6 @@
 import AppKit
 
-/// 截图编排：选定设备 → 截图 → 保存到「下载」→ 复制到剪贴板 → 用预览打开。
+/// 截图编排：选定设备 → 截图 → 保存到「下载」→ 复制到剪贴板。
 @MainActor
 final class ShotController: ObservableObject {
     static let historyLimit = 8
@@ -20,6 +20,10 @@ final class ShotController: ObservableObject {
             .filter { FileManager.default.fileExists(atPath: $0) }
             .prefix(Self.historyLimit)
             .map { URL(fileURLWithPath: $0) }
+    }
+
+    func recordScreenshot(_ url: URL) {
+        history = Array(([url] + history).prefix(Self.historyLimit))
     }
 
     func deleteScreenshot(_ url: URL) throws {
@@ -48,10 +52,7 @@ final class ShotController: ObservableObject {
                 }.value
                 let url = result.url
                 ImageOutput.copyToPasteboard(result.data, format: format)
-                history = Array(([url] + history).prefix(Self.historyLimit))
-                if Self.openAfterCapture {
-                    NSWorkspace.shared.open(url)
-                }
+                recordScreenshot(url)
                 AppLog.write("saved \(url.lastPathComponent) from \(device.key)")
                 if result.blank {
                     Notifier.warning(
@@ -64,12 +65,6 @@ final class ShotController: ObservableObject {
                 Notifier.failure(error.localizedDescription)
             }
         }
-    }
-
-    /// 截图后是否用默认看图程序（一般是「预览」）打开，默认关闭
-    static var openAfterCapture: Bool {
-        get { UserDefaults.standard.object(forKey: "openAfterCapture") as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: "openAfterCapture") }
     }
 
     private func setBusy(_ busy: Bool) {

@@ -44,6 +44,7 @@ struct DesktopView: View {
                 }
             }
             .modifier(ScreenshotFeedback(actions: actions, remove: capture.deleteScreenshot))
+                .onAppear { actions.didSave = capture.recordScreenshot }
             HStack {
                 if let current, let source = CGImageSourceCreateWithURL(current as CFURL, nil),
                    let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

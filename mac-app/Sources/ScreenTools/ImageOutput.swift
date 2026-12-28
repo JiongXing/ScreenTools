@@ -37,6 +37,13 @@ enum ImageOutput {
         return dest
     }
 
+    static func saveEdited(_ data: Data, original: URL) throws -> URL {
+        let url = uniqueURL(in: original.deletingLastPathComponent(),
+                            base: original.deletingPathExtension().lastPathComponent + "_edited", ext: "png")
+        try data.write(to: url, options: .withoutOverwriting)
+        return url
+    }
+
     static func saveDesktop(_ data: Data, under dir: URL) throws -> URL {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = uniqueURL(in: dir, base: "电脑截图_" + timestamp(), ext: "png")
